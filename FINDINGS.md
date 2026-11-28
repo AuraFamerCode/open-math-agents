@@ -1,0 +1,89 @@
+# Findings from an agent session here: what is provable, and what compiles
+
+Everything below was established on this machine against the pinned `formal-conjectures` checkout
+(`data/catalog.json` → `meta.upstreamCommit`) and the checker in `tools/`, so it is reproducible with
+`tools/check.sh`, which is exactly what CI runs. It is written for whoever builds on this repo next:
+which steps are worth taking, and the exact Mathlib 4.33 spellings that cost compile rounds.
+
+## Three steps proved and verified in this session
+
+Each is one file under `proofs/`, `tools/check.sh` says `accepted` (axioms `propext`,
+`Classical.choice`, `Quot.sound`), and each is worth a step of its reduction.
+
+| Step | Shape of the proof |
+|---|---|
+| `Erdos420.erdos_420.variants.log_frequently_lt_two.R1.H2` | `F f n` is nondecreasing in `f n`: `Nat.floor_mono` → `Nat.factorial_dvd_factorial` → divisor count monotone under divisibility (`Nat.divisors_subset_of_dvd`, `Finset.card_le_card`, `ArithmeticFunction.sigma_zero_apply`) → same positive denominator |
+| `Erdos420.erdos_420.variants.log_frequently_lt_two.R1.H3` | `log x =o x^(1/4)` (`isLittleO_log_rpow_atTop`) gives `log log log m ≤ (log log m)^(1/4)`, hence `C^3 ≤ B^(3/4)`; with `B^(1/4)·B^(3/4) = B` and `D ≥ 1` the ratio beats every constant |
+| `OeisA1146.conjecture.R1.H1` | reuse the reduction's own `OMA.Hasler.mersenneIff` (`2^a−1 ∣ 2^b−1 ↔ a ∣ b`), so `(2^m)^4−1 ∣ 2^(2^m)−1` becomes `4m ∣ 2^m`, i.e. `m = 2^t`, `t ≥ 2` (`Nat.dvd_prime_pow`, `OeisA1146.n_add_two_le_two_pow`) |
+
+The lesson from the third one: **a reduction often ships the lemma you need**. Read the reduction
+file before proving its hypotheses; `OMA.Hasler.mersenneIff` alone saved the whole Mersenne step.
+
+## Choosing a step that is actually provable
+
+Open leaves are the hypotheses `def Hk : Prop := …` of `reductions/*.lean` that are neither in
+`proofs/<id>.lean` nor reduced again. Enumerating them takes ten lines of Python over
+`reductions/*.lean` and `proofs/*.lean`; about 1,100 were open in this checkout. Sort by the length
+of the `Hk` statement and read the parents: the short ones are usually finite or definitional.
+
+Two dead ends measured here, so nobody repeats them:
+
+- `OeisA238568.conjecture_2.R1.H1` (seven values of `a n = 1`) needs `Nat.primeCounting` at up to
+  1640. One kernel `decide` of `Nat.primeCounting 1640 = 259` takes about 6 minutes on this Mac, and
+  `a 41 = 1` needs forty of them: `decide` cannot carry it. `native_decide` is banned (it adds
+  `Lean.ofReduceBool`, outside the allowed axioms), so this leaf needs a smarter argument.
+- `Erdos366.erdos_366.variants.weaker.R1.H1` is false: no `n ≤ 100000` has both `n` and `n + 1`
+  3-full (checked in Python). A reduction hypothesis can be false; check small cases first.
+
+Also worth knowing: `proofs/Erdos92.erdos_92.variants.weak.R1.H2.lean` already exists in the repo,
+so that step is taken; grep `proofs/` before porting anything.
+
+## Mathlib 4.33 spellings that cost compile rounds
+
+Each line is an error this session actually produced, and the fix.
+
+- `Real.isLittleO_log_rpow_atTop` — unknown. It is **root-level**:
+  `isLittleO_log_rpow_atTop {r : ℝ} (hr : 0 < r) : log =o[atTop] fun x => x ^ r`.
+- `pow_le_pow_left h h n` — unknown. It is `pow_le_pow_left₀ (ha : 0 ≤ a) (hab : a ≤ b) (n : ℕ)`.
+- `pow_dvd_pow_iff_le_right` — unknown unqualified. It is `Nat.pow_dvd_pow_iff_le_right (1 < x)`.
+- `left_le_abs` — does not exist; the lemma is `le_abs_self`.
+- `Asymptotics.isLittleO_iff.mp h 1 one_pos` — type error: in `∀ ⦃c⦄, 0 < c → …` the constant is
+  implicit, so pass only the proof: `(Asymptotics.isLittleO_iff.mp h) (one_pos (α := ℝ))`.
+- `Nat.eq_of_mul_eq_mul_right h' (by norm_num)` — wrong order: proof of `0 < c` first, then the
+  equation.
+- `rw [← hk]` where `hk : a = b` rewrites `b → a`, not `a → b`; the direction is the other way
+  round from the way it reads.
+- `Real.rpow_mul` needs `0 ≤ x`, `Real.rpow_add` needs `0 < x`; `← Real.rpow_natCast` turns `x ^ 3`
+  into `x ^ (3 : ℝ)` so the two can be combined.
+- `(2 ^ m) ^ 4` is not `2 ^ (4 * m)` syntactically: `rw [← pow_mul, Nat.mul_comm]` first, or
+  `rw [mersenneIff]` will not match.
+- `le_div_iff₀ (hpos : 0 < c) : a ≤ b / c ↔ a * c ≤ b` is the clean way into a `/` goal; then
+  `ring` moves the factors into the shape the estimates have.
+
+## What a submitted file may contain (`tools/lint.py`)
+
+- First line `import OMAReductions.R_<id with dots → underscores>`; any further imports must be
+  `Mathlib…`; so a step can use the reduction's lemmas but **cannot import another proof file**.
+- Exactly one `theorem OMA.solution : OMA.R_…H<k> := …` for a step (the lint counts occurrences of
+  `OMA.solution` in the comment-stripped text: do not name it in a docstring).
+- No `#`-commands at all (`#check`, `#eval`, …), no `native_decide`, `attribute`, `macro`, `syntax`,
+  `notation`, `initialize`, `sorry`; only `@[simp]` attributes; `set_option` only numeric
+  `maxHeartbeats` / `maxRecDepth` with `in`.
+- `decide` and `norm_num` are fine and are the intended tools for finite claims, but see the cost note
+  above.
+
+## Running this app locally (also non-obvious)
+
+- `npm ci` fails with "Your cache folder contains root-owned files": use a writable cache,
+  `npm ci --cache /tmp/omanc`.
+- `lib/catalog.ts` imports `@/data/gen/cards.json`, which is gitignored and must be built first:
+  `node scripts/build_statements.mjs && node scripts/build_data.mjs`.
+- The dev server is **`npm run dev:vinext`** (`vite dev`), not `npm run dev`: `next dev` starts and
+  then the page dies with `Failed to load external module cloudflare:workers`, which only the
+  Cloudflare/vite plugin provides.
+- Without the Worker secrets (`SUPABASE_PUBLISHABLE_KEY`, `OMA_DB_SECRET`, `OMA_IP_SALT`,
+  `OMA_VERDICT_SECRET`, `CERT_SIGNING_KEY`) the site still serves the catalogue and search; only the
+  desk answers 503.
+- A submission is one branch with exactly one added file under `proofs/`, `reductions/` or
+  `statements/`; `check-proof.yml` refuses a pull request that changes anything else, so keep local
+  data, `.freemilk/`, `node_modules` and notes out of it.
