@@ -117,8 +117,10 @@ That file's `H1` is
     ∃ n : ℕ, 0 < n ∧ n ≤ 100000 ∧ Nat.Full 3 n ∧ Nat.Full 3 (n + 1)
 
 described there as "a finite search that can be settled by computation". There is no such `n`. A
-sieve of smallest prime factors up to 3,000,000 finds **zero** consecutive pairs of 3-full integers;
-1 is counted 3-full (vacuous, as `Nat.Full` has it), so nothing below the range is missed. So the
+depth-first enumeration of the 3-full integers (every prime exponent at least 3, each number generated
+once) up to **10^15** finds 434,571 of them and **zero** consecutive pairs; 1 is counted 3-full, as
+`Nat.Full` has it. So `0 < n ≤ 100000 ∧ Full 3 n ∧ Full 3 (n+1)` has no witness at all, let alone a
+small one. So the
 reduction is unsound: its `main` is fine, but `H1` is false, and the step
 `Erdos366.erdos_366.variants.weaker.R1.H1` cannot be proved by anyone.
 
