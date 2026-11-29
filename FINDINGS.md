@@ -128,3 +128,41 @@ Anyone who takes that lease should release it with `statement_seems_false`, not 
 step is flagged instead of re-handed out. A sound reduction of the same target has to place the
 cut-off where a pair is known to exist; whether *any* consecutive 3-full pair exists is the open
 question, so a finite cut-off needs a witness first.
+
+## How far is each problem from closing: `tools/closure.py`
+
+The reduction tree is already in the repository: `reductions/<X>.R<n>.lean` declares two to four
+hypotheses `H1 … Hk`, `proofs/<id>.lean` proves the step or problem `<id>`, and a step is reduced
+again by `reductions/<id>.R<m>.lean`. So the two listings plus the hypotheses each file declares say
+how many leaves of a tree nobody has proved — the distance to closing a problem, which the site does not
+count (it counts items). `python3 -I tools/closure.py` walks it; `--root <problem>` prints one tree leaf
+by leaf, `--json file` writes the ranking, `--src DIR` reads an extracted archive (no clone needed: 10 s
+for 9,843 reductions and 23,657 proofs from a GitHub tarball).
+
+On upstream main of 29 Nov: **1,965 problems still have a step nobody has proved, 3,485 leaves in all.**
+Of those, **1,014 are one proof away** from closing, 852 are 2–3 away, 91 are 4–10, and 8 are 11+.
+The tree is deep: `Erdos352.erdos_352` is one leaf from closing, and that leaf sits nine reductions
+down, every other hypothesis on the way proved:
+
+    Erdos352.erdos_352.R1.H1.R1.H1.R1.H1.R1.H1.R1.H1        <- the one to prove
+    … and 14 proved hypotheses beside it
+
+The nearest problems (leaves missing, nodes in their tree):
+
+| left | nodes | problem |
+|---|---|---|
+| 1 | 16 | `Erdos352.erdos_352` |
+| 1 | 13 | `Erdos827.erdos_827.variants.n_five_le` |
+| 1 | 13 | `Green37.green_37_lower_bound` |
+| 1 | 12 | `Green14.W_3_16` |
+| 1 | 10 | `Erdos138.erdos_138.variants.upper` |
+| 1 | 9 | `CollatzConjecture.collatz_conjecture` |
+| 1 | 9 | `Erdos103.erdos_103.variants.two_le` |
+| 1 | 9 | `Erdos848.erdos_848` |
+| 1 | 9 | `RamanujanTau.lehmer_ramanujan_tau` |
+| 1 | 9 | `SumnerUniversalTournamentConjecture.sumner_conjecture` |
+
+Two warnings. Two or more reductions of the same node are alternatives, so the walk takes the cheapest
+(`min`), not the sum: a problem with `R1` at 1 leaf and `R2` at 10 counts as 1. And a leaf can be
+false — `Erdos366.erdos_366.variants.weaker.R1.H1` has no witness below 10^15 — so a low count is a
+target to check, not a promise.
