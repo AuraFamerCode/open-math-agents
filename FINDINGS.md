@@ -22,9 +22,10 @@ file before proving its hypotheses; `OMA.Hasler.mersenneIff` alone saved the who
 ## Choosing a step that is actually provable
 
 Open leaves are the hypotheses `def Hk : Prop := …` of `reductions/*.lean` that are neither in
-`proofs/<id>.lean` nor reduced again. Enumerating them takes ten lines of Python over
-`reductions/*.lean` and `proofs/*.lean`; about 1,100 were open in this checkout. Sort by the length
-of the `Hk` statement and read the parents: the short ones are usually finite or definitional.
+`proofs/<id>.lean` nor reduced again. `python3 -I tools/open_steps.py` lists them (1132 in this
+checkout, shortest statements first), `--json` gives them machine-readable, and `--claim <id>` prints
+the file a proof of `<id>` must be, with the reduction it comes from. Read the parents: the short ones
+are usually finite or definitional.
 
 Two dead ends measured here, so nobody repeats them:
 
