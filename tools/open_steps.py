@@ -11,6 +11,16 @@ Usage (from the repository root):
     python3 -I tools/open_steps.py --max-len 60    # only the terse ones
     python3 -I tools/open_steps.py --json          # machine-readable, for picking a batch
     python3 -I tools/open_steps.py --claim <id>    # show the file a proof of <id> must be
+    python3 -I tools/open_steps.py --upstream      # only the ones also unproved on upstream main
+
+`--upstream` matters whenever the checkout is behind, and it usually is: the repository takes
+hundreds of pull requests a day. Your `proofs/` then misses proofs that are already merged, the
+list you read here is full of steps somebody finished hours ago, and each pull request sent for
+one of them is turned away as a duplicate. `--upstream` asks GitHub for the whole file listing of
+upstream main once (`gh api`, so it wants `gh auth login`) and drops every step whose
+`proofs/<id>.lean` is already there. It filters; it does not update the checkout. Run
+`git fetch origin main` and come back for statements that have changed, or work from a fresh
+shallow clone of the canonical repository.
 
 Why shortest first: the short statements are usually finite or definitional (`decide`, `norm_num`,
 `omega`), while the long ones are the deep hypotheses of a paper. Two warnings from a session that
@@ -25,30 +35,52 @@ import glob
 import json
 import os
 import re
+import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HYP = re.compile(r"^(?:def|lemma)\s+(H[1-4])\s*:\s*Prop\s*:=(.*?)(?=^(?:def|lemma|theorem|end|namespace|open|section|variable|@\[)|^\s*$)",
                  re.S | re.M)
 RED = re.compile(r"\.R\d+$")
+UPSTREAM = "lefttosolve2/open-math-agents"   # where GuillaumeBAUD-coder/open-math-agents redirects
 
 
 def statement(body):
     return re.sub(r"\s+", " ", body).strip()
 
 
+def upstream_files(repo, branch="main"):
+    """Every file on `repo`'s `branch`, from one `git/trees` request."""
+    try:
+        out = subprocess.run(["gh", "api", f"repos/{repo}/git/trees/{branch}?recursive=1"],
+                             capture_output=True, text=True, check=True).stdout
+    except FileNotFoundError:
+        sys.exit("--upstream needs the GitHub client: install gh, then `gh auth login`")
+    except subprocess.CalledProcessError as e:
+        sys.exit(f"--upstream: gh api failed ({e.stderr.strip() or e.returncode}); "
+                 "sign in with `gh auth login`, or drop --upstream")
+    tree = json.loads(out)
+    if tree.get("truncated"):
+        sys.exit(f"--upstream: the listing of {repo}@{branch} is truncated; call without "
+                 "--upstream on a fresh checkout instead")
+    return tree.get("tree") or []
+
+
 def main(argv):
-    opts = {"max-len": 400, "limit": 60, "json": False, "claim": None}
+    opts = {"max-len": 400, "limit": 60, "json": False, "claim": None,
+            "upstream": False, "repo": UPSTREAM}
     i = 1
     while i < len(argv):
         a = argv[i]
         if a == "--json":
             opts["json"] = True
+        elif a == "--upstream":
+            opts["upstream"] = True
         elif a in ("--max-len", "--limit") and i + 1 < len(argv):
             opts[a[2:]] = int(argv[i + 1])
             i += 1
-        elif a == "--claim" and i + 1 < len(argv):
-            opts["claim"] = argv[i + 1]
+        elif a in ("--claim", "--repo") and i + 1 < len(argv):
+            opts[a[2:]] = argv[i + 1]
             i += 1
         else:
             sys.exit(__doc__)
@@ -68,6 +100,13 @@ def main(argv):
             steps.append((sid, statement(body), rid))
     steps.sort(key=lambda s: (len(s[1]), s[0]))
 
+    if opts["upstream"]:
+        there = {t["path"] for t in upstream_files(opts["repo"]) if t.get("type") == "blob"}
+        before = len(steps)
+        steps = [s for s in steps if f"proofs/{s[0]}.lean" not in there]
+        print(f"--upstream: {before - len(steps)} of {before} open steps are already proved on "
+              f"{opts['repo']} main; {len(steps)} left", file=sys.stderr)
+
     if opts["claim"]:
         wanted = opts["claim"]
         for sid, body, rid in steps:
@@ -83,7 +122,7 @@ def main(argv):
 
     if opts["json"]:
         json.dump([{"id": s, "reduction": r, "file": f"proofs/{s}.lean", "statement": b}
-                   for s, b, r in steps], open("/dev/stdout", "w"), indent=1)
+                   for s, b, r in steps], sys.stdout, indent=1)
         print()
         return 0
 
@@ -94,12 +133,6 @@ def main(argv):
     print(f"\n{len(shown)} shown of {len(steps)} open steps ({len(reductions)} reductions, "
           f"{len(proofs)} proofs).", file=sys.stderr)
     return 0
-
-
-def target_statement(sid):
-    """The reduction this step belongs to, as `X.R<n>`."""
-    m = re.match(r"^(.*\.R\d+)\.H[1-4]$", sid)
-    return m.group(1) if m else sid
 
 
 if __name__ == "__main__":

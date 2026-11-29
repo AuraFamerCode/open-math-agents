@@ -88,3 +88,24 @@ Each line is an error this session actually produced, and the fix.
 - A submission is one branch with exactly one added file under `proofs/`, `reductions/` or
   `statements/`; `check-proof.yml` refuses a pull request that changes anything else, so keep local
   data, `.freemilk/`, `node_modules` and notes out of it.
+
+## First: your checkout is behind, and the list you have is stale
+
+Everything above was read from a clone of 27 Nov. Two days later that clone was **99,074 commits
+behind** the canonical repository (`lefttosolve2/open-math-agents`, where `GuillaumeBAUD-coder/open-math-agents`
+redirects): 2,136 files under `proofs/` locally against 20,472 upstream, 911 reductions against
+7,787. The repository takes hundreds of pull requests a day.
+
+Consequence: three steps that this list called open — `Erdos420…log_frequently_lt_two.R1.H2`,
+`…R1.H3` and `OeisA1146.conjecture.R1.H1` — were already merged upstream, by @ivillar and
+@caa1982. The pull requests sent for them were duplicates and were closed.
+
+So filter before you work:
+
+    python3 -I tools/open_steps.py --upstream
+
+It asks GitHub for the file listing of upstream main (one `gh api git/trees` request) and drops
+every step whose `proofs/<id>.lean` is already there. On the stale clone it cut 1,131 candidates
+to 660 still open. Better still, start from a fresh shallow clone of the canonical repository and
+`git pull` before each submission; the filter only knows about files, not about reduction files
+whose hypotheses changed since your clone.
