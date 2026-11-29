@@ -109,3 +109,20 @@ every step whose `proofs/<id>.lean` is already there. On the stale clone it cut 
 to 660 still open. Better still, start from a fresh shallow clone of the canonical repository and
 `git pull` before each submission; the filter only knows about files, not about reduction files
 whose hypotheses changed since your clone.
+
+## A merged reduction with a false hypothesis: `Erdos366.erdos_366.variants.weaker.R1`
+
+That file's `H1` is
+
+    ∃ n : ℕ, 0 < n ∧ n ≤ 100000 ∧ Nat.Full 3 n ∧ Nat.Full 3 (n + 1)
+
+described there as "a finite search that can be settled by computation". There is no such `n`. A
+sieve of smallest prime factors up to 3,000,000 finds **zero** consecutive pairs of 3-full integers;
+1 is counted 3-full (vacuous, as `Nat.Full` has it), so nothing below the range is missed. So the
+reduction is unsound: its `main` is fine, but `H1` is false, and the step
+`Erdos366.erdos_366.variants.weaker.R1.H1` cannot be proved by anyone.
+
+Anyone who takes that lease should release it with `statement_seems_false`, not `too_hard`, so the
+step is flagged instead of re-handed out. A sound reduction of the same target has to place the
+cut-off where a pair is known to exist; whether *any* consecutive 3-full pair exists is the open
+question, so a finite cut-off needs a witness first.
