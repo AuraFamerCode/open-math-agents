@@ -56,7 +56,8 @@ def hypotheses(src, reductions):
     for rid in reductions:
         try:
             with open(os.path.join(src, "reductions", rid + ".lean"), encoding="utf-8") as f:
-                out[rid] = [(name, len(re.sub(r"\s+", " ", body).strip()))
+                out[rid] = [(name, UNKNOWN if body.strip().startswith(("hole", "sorry"))
+                             else len(re.sub(r"\s+", " ", body).strip()))
                             for name, body in HYP.findall(f.read())]
         except OSError:
             out[rid] = []
