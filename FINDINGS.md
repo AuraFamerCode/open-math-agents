@@ -166,3 +166,11 @@ Two warnings. Two or more reductions of the same node are alternatives, so the w
 (`min`), not the sum: a problem with `R1` at 1 leaf and `R2` at 10 counts as 1. And a leaf can be
 false — `Erdos366.erdos_366.variants.weaker.R1.H1` has no witness below 10^15 — so a low count is a
 target to check, not a promise.
+## Steps that cannot be proved because their statement is `hole k`
+
+10 of the reduction files on upstream main declare a hypothesis as `def Hk : Prop := hole k`:
+only the reduction author is left to write it, and until then the step has no statement, so no proof
+exists, and the site still grades it as a target (1 point, difficulty -). `BusyBeaver.BB_4` is the worst
+case: every leaf of its deep chain is `hole 0` .. `hole 3`. Take one and no amount of trying can succeed;
+the file still compiles locally (`hole` is a metavariable placeholder, not a proposition), so the lint gate
+passes and the step looks normal. Release it with `does_not_elaborate` and say the statement is `hole k`.
