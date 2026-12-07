@@ -7,10 +7,4 @@ import Mathlib
 We verify each of the four concrete conjuncts of `OMA.S_mo_382704.main`.
 -/
 
-theorem OMA.solution : type_of% @OMA.S_mo_382704.main := by
-  refine ⟨?_, ?_, ?_, ?_⟩
-  · simp
-  · simp
-  · ext x
-    simp
-  · simp
+theorem OMA.solution : type_of% @OMA.S_mo_382704.main := by aesop
